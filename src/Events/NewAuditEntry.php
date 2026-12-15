@@ -1,31 +1,56 @@
 <?php
 
-namespace Fnp\Audit\Events;
+namespace Fnp\ElAudit\Events;
 
-use Carbon\Carbon;
-use Illuminate\Foundation\Events\Dispatchable;
-use Illuminate\Support\Collection;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Support\Arrayable;
 
-class NewAuditEntry
+/**
+ * Dispatched for every Auditable event. Listen to it to store the entry.
+ *
+ * @implements Arrayable<string, mixed>
+ */
+class NewAuditEntry implements Arrayable
 {
-    use Dispatchable;
-
-    public $handle;
+    public readonly CarbonImmutable $eventTime;
 
     /**
-     * @var Collection
+     * @param  array<string, mixed>  $payload
      */
-    public $payload;
+    public function __construct(
+        public readonly string $handle,
+        public readonly array $payload,
+    ) {
+        $this->eventTime = CarbonImmutable::now();
+    }
 
-    /**
-     * @var Carbon
-     */
-    public $eventTime;
-
-    public function __construct(string $handle, array $payload)
+    public function getHandle(): string
     {
-        $this->eventTime = Carbon::now();
-        $this->handle    = $handle;
-        $this->payload   = $payload;
+        return $this->handle;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getPayload(): array
+    {
+        return $this->payload;
+    }
+
+    public function getEventTime(): CarbonImmutable
+    {
+        return $this->eventTime;
+    }
+
+    /**
+     * @return array{handle: string, payload: array<string, mixed>, created_at: CarbonImmutable}
+     */
+    public function toArray(): array
+    {
+        return [
+            'handle' => $this->handle,
+            'payload' => $this->payload,
+            'created_at' => $this->eventTime,
+        ];
     }
 }
