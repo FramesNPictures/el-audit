@@ -1,25 +1,45 @@
 {
     "name": "framesnpictures/el-audit",
-    "description": "Laravel Audit Module",
+    "description": "Turns any Laravel event implementing the Auditable interface into an audit entry event that is easy to store.",
     "type": "library",
+    "keywords": ["laravel", "audit", "audit-log", "events"],
     "authors": [
         {
             "name": "Chris Cynarski",
             "email": "krzysztof@cynarski.net"
         }
     ],
-    "autoload": {
-        "psr-4": {
-            "Fnp\\Audit\\": "src/"
-        }
+    "require": {
+        "php": "^8.2",
+        "illuminate/contracts": "^12.0|^13.0",
+        "illuminate/support": "^12.0|^13.0",
+        "nesbot/carbon": "^3.0"
     },
     "require-dev": {
-        "orchestra/testbench": "^6.21",
-        "phpunit/phpunit": "^9.5"
+        "orchestra/testbench": "^10.0|^11.0",
+        "phpunit/phpunit": "^11.5|^12.0"
     },
-    "require": {
-        "nesbot/carbon": "^2.53",
-        "framesnpictures/el-module": "^0.7.0",
-        "framesnpictures/el-dto": "^0.3.0"
+    "autoload": {
+        "psr-4": {
+            "Fnp\\ElAudit\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Fnp\\ElAudit\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Fnp\\ElAudit\\AuditServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
     }
 }

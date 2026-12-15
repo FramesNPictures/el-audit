@@ -1,20 +1,18 @@
 <?php
 
-namespace Fnp\Audit\Contracts;
+namespace Fnp\ElAudit\Contracts;
 
 interface Auditable
 {
     /**
-     * Returns the audit event name.
-     *
-     * @return string
+     * Returns the name under which the event is recorded, e.g. "order.placed".
      */
     public function getAuditHandle(): string;
 
     /**
-     * Returns a payload to be attached to the audit event.
+     * Returns the data to be recorded with the event.
      *
-     * @return array
+     * @return array<string, mixed>
      */
     public function getAuditPayload(): array;
 }

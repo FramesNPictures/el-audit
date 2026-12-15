@@ -1,3 +1,211 @@
 # Laravel Audit
 
-Laravel Audit
+Mark any Laravel event as auditable and receive a uniform `NewAuditEntry` event each time it is dispatched. You decide where the entry goes: a database table, a log file, an external service.
+
+```
+OrderPlaced (implements Auditable)  ──▶  AuditEventListener  ──▶  NewAuditEntry  ──▶  your listener
+```
+
+The package has no tables, configuration or models of its own.
+
+## Requirements
+
+- Laravel 12 (PHP 8.2+) or Laravel 13 (PHP 8.3+)
+
+## Installation
+
+```bash
+composer require framesnpictures/el-audit
+```
+
+The service provider is discovered automatically. If you have disabled package discovery, add `Fnp\ElAudit\AuditServiceProvider::class` to `bootstrap/providers.php`.
+
+## Usage
+
+### 1. Make an event auditable
+
+Implement `Fnp\ElAudit\Contracts\Auditable`. There is nothing to register.
+
+```php
+namespace App\Events;
+
+use App\Models\Order;
+use Fnp\ElAudit\Contracts\Auditable;
+use Illuminate\Foundation\Events\Dispatchable;
+
+class OrderPlaced implements Auditable
+{
+    use Dispatchable;
+
+    public function __construct(
+        public readonly Order $order,
+        public readonly ?int $userId,
+    ) {
+    }
+
+    public function getAuditHandle(): string
+    {
+        return 'order.placed';
+    }
+
+    public function getAuditPayload(): array
+    {
+        return [
+            'order_id' => $this->order->id,
+            'total' => $this->order->total,
+            'user_id' => $this->userId,
+        ];
+    }
+}
+```
+
+Dispatch it as usual:
+
+```php
+OrderPlaced::dispatch($order, auth()->id());
+```
+
+### 2. Handle the audit entry
+
+Every auditable event results in a `Fnp\ElAudit\Events\NewAuditEntry`:
+
+| Property    | Type              | Description                                  |
+|-------------|-------------------|----------------------------------------------|
+| `handle`    | `string`          | Value returned by `getAuditHandle()`         |
+| `payload`   | `array`           | Value returned by `getAuditPayload()`        |
+| `eventTime` | `CarbonImmutable` | When the entry was created                   |
+
+`toArray()` returns the same data under the keys `handle`, `payload` and `event_time`.
+
+## Examples
+
+### Store entries in the database
+
+Create a migration:
+
+```php
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('audit_entries', function (Blueprint $table) {
+            $table->id();
+            $table->string('handle')->index();
+            $table->json('payload');
+            $table->timestamp('event_time')->index();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('audit_entries');
+    }
+};
+```
+
+Add a listener in `app/Listeners`, where Laravel discovers it automatically:
+
+```php
+namespace App\Listeners;
+
+use Fnp\ElAudit\Events\NewAuditEntry;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Support\Facades\DB;
+
+class StoreAuditEntry implements ShouldQueue
+{
+    public function handle(NewAuditEntry $entry): void
+    {
+        DB::table('audit_entries')->insert([
+            'handle' => $entry->handle,
+            'payload' => json_encode($entry->payload, JSON_THROW_ON_ERROR),
+            'event_time' => $entry->eventTime,
+        ]);
+    }
+}
+```
+
+`ShouldQueue` is optional. With it, the entry is written by a queue worker and `eventTime` still holds the original time. Remove it to write the entry immediately.
+
+### Write entries to a log
+
+In the `boot` method of a service provider:
+
+```php
+use Fnp\ElAudit\Events\NewAuditEntry;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+
+Event::listen(function (NewAuditEntry $entry) {
+    Log::info($entry->handle, $entry->payload);
+});
+```
+
+### Audit Eloquent model changes
+
+Map the model event to an auditable event class with `$dispatchesEvents`:
+
+```php
+namespace App\Models;
+
+use App\Events\UserDeleted;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+
+class User extends Authenticatable
+{
+    protected $dispatchesEvents = [
+        'deleted' => UserDeleted::class,
+    ];
+}
+```
+
+```php
+namespace App\Events;
+
+use App\Models\User;
+use Fnp\ElAudit\Contracts\Auditable;
+
+class UserDeleted implements Auditable
+{
+    public function __construct(public readonly User $user)
+    {
+    }
+
+    public function getAuditHandle(): string
+    {
+        return 'user.deleted';
+    }
+
+    public function getAuditPayload(): array
+    {
+        return ['user_id' => $this->user->id];
+    }
+}
+```
+
+## Good to know
+
+- **Payloads should be plain data.** Use scalars and arrays rather than models, and leave out passwords, tokens and other secrets.
+- **Capture the user in the event.** A queued listener runs without the original request, so `auth()` and `request()` are not available there. Put what you need in the payload.
+- **Transactions.** Events are audited as soon as they are dispatched, even if a surrounding transaction is later rolled back. Implement `Illuminate\Contracts\Events\ShouldDispatchAfterCommit` on the event to audit it only after the commit.
+- **Stopped events are not audited.** Laravel calls listeners of the event class before listeners of its interfaces. If one of the former returns `false`, propagation stops and no entry is created.
+- **Errors are not swallowed.** An exception thrown while building the payload, or by a non-queued listener, reaches the code that dispatched the event.
+
+## Upgrading from 0.1
+
+- The namespace has changed from `Fnp\Audit` to `Fnp\ElAudit`. Update your imports.
+- `el-module` and `el-dto` are no longer required. The `ModuleAudit` trait and its `defineEventsToBeAudited()` method are gone: remove them from your module, as implementing `Auditable` is enough.
+- All events implementing `Auditable` are now audited, not only the listed ones.
+- The `NotAuditableEvent` exception has been removed.
+- `NewAuditEntry` properties are read-only, `eventTime` is a `CarbonImmutable`, and the static `NewAuditEntry::dispatch()` is gone.
+
+## Testing
+
+```bash
+composer install
+composer test
+```
