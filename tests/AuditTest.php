@@ -33,10 +33,13 @@ class AuditTest extends TestCase
         $this->assertSame('order.placed', $this->entries[0]->handle);
         $this->assertSame(['order_id' => 7, 'total' => 1999], $this->entries[0]->payload);
         $this->assertSame('2026-01-02 03:04:05', $this->entries[0]->eventTime->toDateTimeString());
+        $this->assertSame($this->entries[0]->handle, $this->entries[0]->getHandle());
+        $this->assertSame($this->entries[0]->payload, $this->entries[0]->getPayload());
+        $this->assertSame($this->entries[0]->eventTime, $this->entries[0]->getEventTime());
         $this->assertSame([
             'handle' => 'order.placed',
             'payload' => ['order_id' => 7, 'total' => 1999],
-            'event_time' => $this->entries[0]->eventTime,
+            'created_at' => $this->entries[0]->eventTime,
         ], $this->entries[0]->toArray());
     }
 

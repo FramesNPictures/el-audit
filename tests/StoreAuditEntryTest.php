@@ -37,7 +37,7 @@ class StoreAuditEntryTest extends TestCase
             $table->id();
             $table->string('handle')->index();
             $table->json('payload');
-            $table->timestamp('event_time')->index();
+            $table->timestamp('created_at')->index();
         });
         Event::listen(NewAuditEntry::class, StoreAuditEntry::class);
 
@@ -51,6 +51,6 @@ class StoreAuditEntryTest extends TestCase
         $row = DB::table('audit_entries')->sole();
         $this->assertSame('order.placed', $row->handle);
         $this->assertSame(['order_id' => 7, 'total' => 1999], json_decode($row->payload, true));
-        $this->assertSame('2026-01-02 03:04:05', $row->event_time);
+        $this->assertSame('2026-01-02 03:04:05', $row->created_at);
     }
 }

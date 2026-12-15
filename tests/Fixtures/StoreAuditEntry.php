@@ -11,9 +11,9 @@ class StoreAuditEntry implements ShouldQueue
     public function handle(NewAuditEntry $entry): void
     {
         DB::table('audit_entries')->insert([
-            'handle' => $entry->handle,
-            'payload' => json_encode($entry->payload, JSON_THROW_ON_ERROR),
-            'event_time' => $entry->eventTime,
+            'handle' => $entry->getHandle(),
+            'payload' => json_encode($entry->getPayload(), JSON_THROW_ON_ERROR),
+            'created_at' => $entry->getEventTime(),
         ]);
     }
 }

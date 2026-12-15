@@ -69,13 +69,15 @@ OrderPlaced::dispatch($order, auth()->id());
 
 Every auditable event results in a `Fnp\ElAudit\Events\NewAuditEntry`:
 
-| Property    | Type              | Description                                  |
-|-------------|-------------------|----------------------------------------------|
-| `handle`    | `string`          | Value returned by `getAuditHandle()`         |
-| `payload`   | `array`           | Value returned by `getAuditPayload()`        |
-| `eventTime` | `CarbonImmutable` | When the entry was created                   |
+| Getter           | Property    | Type              | Description                           |
+|------------------|-------------|-------------------|---------------------------------------|
+| `getHandle()`    | `handle`    | `string`          | Value returned by `getAuditHandle()`  |
+| `getPayload()`   | `payload`   | `array`           | Value returned by `getAuditPayload()` |
+| `getEventTime()` | `eventTime` | `CarbonImmutable` | When the entry was created            |
 
-`toArray()` returns the same data under the keys `handle`, `payload` and `event_time`.
+The properties are public and read-only, so you can use either form.
+
+`toArray()` returns the same data under the keys `handle`, `payload` and `created_at`.
 
 ## Examples
 
@@ -96,7 +98,7 @@ return new class extends Migration
             $table->id();
             $table->string('handle')->index();
             $table->json('payload');
-            $table->timestamp('event_time')->index();
+            $table->timestamp('created_at')->index();
         });
     }
 
@@ -121,15 +123,15 @@ class StoreAuditEntry implements ShouldQueue
     public function handle(NewAuditEntry $entry): void
     {
         DB::table('audit_entries')->insert([
-            'handle' => $entry->handle,
-            'payload' => json_encode($entry->payload, JSON_THROW_ON_ERROR),
-            'event_time' => $entry->eventTime,
+            'handle' => $entry->getHandle(),
+            'payload' => json_encode($entry->getPayload(), JSON_THROW_ON_ERROR),
+            'created_at' => $entry->getEventTime(),
         ]);
     }
 }
 ```
 
-`ShouldQueue` is optional. With it, the entry is written by a queue worker and `eventTime` still holds the original time. Remove it to write the entry immediately.
+`ShouldQueue` is optional. With it, the entry is written by a queue worker and `created_at` still holds the original time. Remove it to write the entry immediately.
 
 ### Write entries to a log
 
@@ -141,7 +143,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 
 Event::listen(function (NewAuditEntry $entry) {
-    Log::info($entry->handle, $entry->payload);
+    Log::info($entry->getHandle(), $entry->getPayload());
 });
 ```
 
@@ -194,6 +196,10 @@ class UserDeleted implements Auditable
 - **Transactions.** Events are audited as soon as they are dispatched, even if a surrounding transaction is later rolled back. Implement `Illuminate\Contracts\Events\ShouldDispatchAfterCommit` on the event to audit it only after the commit.
 - **Stopped events are not audited.** Laravel calls listeners of the event class before listeners of its interfaces. If one of the former returns `false`, propagation stops and no entry is created.
 - **Errors are not swallowed.** An exception thrown while building the payload, or by a non-queued listener, reaches the code that dispatched the event.
+
+## Upgrading from 0.2
+
+- `NewAuditEntry::toArray()` returns the time under `created_at` instead of `event_time`.
 
 ## Upgrading from 0.1
 
