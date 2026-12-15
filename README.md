@@ -197,18 +197,6 @@ class UserDeleted implements Auditable
 - **Stopped events are not audited.** Laravel calls listeners of the event class before listeners of its interfaces. If one of the former returns `false`, propagation stops and no entry is created.
 - **Errors are not swallowed.** An exception thrown while building the payload, or by a non-queued listener, reaches the code that dispatched the event.
 
-## Upgrading from 0.2
-
-- `NewAuditEntry::toArray()` returns the time under `created_at` instead of `event_time`.
-
-## Upgrading from 0.1
-
-- The namespace has changed from `Fnp\Audit` to `Fnp\ElAudit`. Update your imports.
-- `el-module` and `el-dto` are no longer required. The `ModuleAudit` trait and its `defineEventsToBeAudited()` method are gone: remove them from your module, as implementing `Auditable` is enough.
-- All events implementing `Auditable` are now audited, not only the listed ones.
-- The `NotAuditableEvent` exception has been removed.
-- `NewAuditEntry` properties are read-only, `eventTime` is a `CarbonImmutable`, and the static `NewAuditEntry::dispatch()` is gone.
-
 ## Testing
 
 ```bash
