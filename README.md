@@ -1,5 +1,7 @@
 # Laravel Audit
 
+[![Tests](https://github.com/FramesNPictures/el-audit/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/FramesNPictures/el-audit/actions/workflows/tests.yml?query=branch%3Amaster)
+
 Mark any Laravel event as auditable and receive a uniform `NewAuditEntry` event each time it is dispatched. You decide where the entry goes: a database table, a log file, an external service.
 
 ```
