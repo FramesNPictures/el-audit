@@ -2,6 +2,7 @@
     "name": "framesnpictures/el-audit",
     "description": "Turns any Laravel event implementing the Auditable interface into an audit entry event that is easy to store.",
     "type": "library",
+    "license": "MIT",
     "keywords": ["laravel", "audit", "audit-log", "events"],
     "authors": [
         {
