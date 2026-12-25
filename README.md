@@ -77,7 +77,17 @@ Every auditable event results in a `Fnp\ElAudit\Events\NewAuditEntry`:
 | `getPayload()`   | `payload`   | `array`           | Value returned by `getAuditPayload()` |
 | `getEventTime()` | `eventTime` | `CarbonImmutable` | When the entry was created            |
 
-The properties are public and read-only, so you can use either form.
+The properties are public, so you can use either form. `handle` and `eventTime` are read-only.
+
+To move a payload value into a column of its own, extract it. Each method removes the key from the payload and returns the value cast to its type:
+
+| Method                           | Returns            | Accepts                                              |
+|----------------------------------|--------------------|------------------------------------------------------|
+| `extractPayloadInteger($key)`    | `?int`             | Integers and whole-number strings, such as `'7'`     |
+| `extractPayloadString($key)`     | `?string`          | Scalars and `Stringable` objects                     |
+| `extractPayloadTimestamp($key)`  | `?CarbonImmutable` | `DateTimeInterface`, Unix timestamps and date strings |
+
+A missing key or a `null` value returns `null`. A value that cannot be cast throws an `InvalidArgumentException` and stays in the payload.
 
 `toArray()` returns the same data under the keys `handle`, `payload` and `created_at`.
 
@@ -99,6 +109,7 @@ return new class extends Migration
         Schema::create('audit_entries', function (Blueprint $table) {
             $table->id();
             $table->string('handle')->index();
+            $table->unsignedBigInteger('user_id')->nullable()->index();
             $table->json('payload');
             $table->timestamp('created_at')->index();
         });
@@ -126,12 +137,15 @@ class StoreAuditEntry implements ShouldQueue
     {
         DB::table('audit_entries')->insert([
             'handle' => $entry->getHandle(),
+            'user_id' => $entry->extractPayloadInteger('user_id'),
             'payload' => json_encode($entry->getPayload(), JSON_THROW_ON_ERROR),
             'created_at' => $entry->getEventTime(),
         ]);
     }
 }
 ```
+
+`user_id` gets its own column, so you can index and query it, and is left out of `payload`. Extract the values before calling `getPayload()`, which returns what is left.
 
 `ShouldQueue` is optional. With it, the entry is written by a queue worker and `created_at` still holds the original time. Remove it to write the entry immediately.
 
