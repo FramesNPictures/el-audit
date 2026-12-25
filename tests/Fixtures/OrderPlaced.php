@@ -9,6 +9,7 @@ class OrderPlaced implements Auditable
     public function __construct(
         public readonly int $orderId,
         public readonly int $total,
+        public readonly ?int $userId = null,
     ) {
     }
 
@@ -19,6 +20,6 @@ class OrderPlaced implements Auditable
 
     public function getAuditPayload(): array
     {
-        return ['order_id' => $this->orderId, 'total' => $this->total];
+        return ['order_id' => $this->orderId, 'total' => $this->total, 'user_id' => $this->userId];
     }
 }

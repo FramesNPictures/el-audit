@@ -36,13 +36,14 @@ class StoreAuditEntryTest extends TestCase
         Schema::create('audit_entries', function (Blueprint $table): void {
             $table->id();
             $table->string('handle')->index();
+            $table->unsignedBigInteger('user_id')->nullable()->index();
             $table->json('payload');
             $table->timestamp('created_at')->index();
         });
         Event::listen(NewAuditEntry::class, StoreAuditEntry::class);
 
         $this->travelTo('2026-01-02 03:04:05');
-        event(new OrderPlaced(7, 1999));
+        event(new OrderPlaced(7, 1999, 42));
         $this->assertSame(0, DB::table('audit_entries')->count());
 
         $this->travelTo('2026-01-02 04:00:00');
@@ -50,6 +51,7 @@ class StoreAuditEntryTest extends TestCase
 
         $row = DB::table('audit_entries')->sole();
         $this->assertSame('order.placed', $row->handle);
+        $this->assertSame(42, (int) $row->user_id);
         $this->assertSame(['order_id' => 7, 'total' => 1999], json_decode($row->payload, true));
         $this->assertSame('2026-01-02 03:04:05', $row->created_at);
     }

@@ -12,6 +12,7 @@ class StoreAuditEntry implements ShouldQueue
     {
         DB::table('audit_entries')->insert([
             'handle' => $entry->getHandle(),
+            'user_id' => $entry->extractPayloadInteger('user_id'),
             'payload' => json_encode($entry->getPayload(), JSON_THROW_ON_ERROR),
             'created_at' => $entry->getEventTime(),
         ]);
